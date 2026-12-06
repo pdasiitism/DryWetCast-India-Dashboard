@@ -53,8 +53,10 @@ contains the AIFS fields, the updater confirms that the copies agree.
 The workflow reads the folder through its public `Anyone with the link` pages. It does
 not use a Google login, Google Cloud access, Drive API key, GitHub secret or access to
 the original forecast bucket. The public Google Drive view exposes at most 50 direct
-children, so older date folders should be moved into an archive folder before the
-parent reaches 50 cycles.
+children. Put dated cycles directly in monthly subfolders such as `2026-12`,
+keeping each listing below 50 items. Both forecast and verification scan the
+parent and its monthly subfolders. Older subfolders named `archive-YYYY-MM`
+also work.
 
 The configured public parent folder is:
 

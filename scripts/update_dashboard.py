@@ -27,6 +27,7 @@ import certifi
 
 CONFIGS = ('gefs_reduced', 'gefs_full', 'ncmrwf_reduced', 'ncmrwf_full')
 DATE_PATTERN = re.compile(r'^(20\d{6})(?:T(\d{2}))?$')
+MONTH_PATTERN = re.compile(r'20\d{2}-(?:0[1-9]|1[0-2])')
 FOLDER_MIME = 'application/vnd.google-apps.folder'
 DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/{folder_id}?usp=sharing&hl=en'
 DRIVE_DOWNLOAD_URL = 'https://drive.usercontent.google.com/download'
@@ -98,16 +99,34 @@ def download_file(file_id: str, destination: Path) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def locate_latest_complete(parent_id: str) -> tuple[str, str, dict[str, dict]]:
+def drive_cycle_folders(parent_id: str) -> list[dict]:
+    """Read date folders at the top level and inside public monthly folders."""
     parent_children = drive_children(parent_id)
     if len(parent_children) >= 50:
         raise RuntimeError(
             'The public parent folder exposes 50 items, which is the public-page limit. '
             'Move older cycles to an archive folder so the newest cycle can be selected safely.'
         )
-
-    dates = []
+    candidates = list(parent_children)
     for item in parent_children:
+        name = item['name']
+        if item['mimeType'] != FOLDER_MIME or not (
+            MONTH_PATTERN.fullmatch(name) or 'archive' in name.lower()
+        ):
+            continue
+        children = drive_children(item['id'])
+        if len(children) >= 50:
+            raise RuntimeError(
+                f"Public Drive folder {name} reached 50 items. "
+                'Keep the dated cycles in monthly folders with fewer than 50 items each.'
+            )
+        candidates.extend(children)
+    return candidates
+
+
+def locate_latest_complete(parent_id: str) -> tuple[str, str, dict[str, dict]]:
+    dates = []
+    for item in drive_cycle_folders(parent_id):
         match = DATE_PATTERN.fullmatch(item.get('name', ''))
         if item.get('mimeType') == FOLDER_MIME and match:
             item = dict(item)

@@ -22,7 +22,7 @@ from imd_observations import load_rainfall
 from update_dashboard import (
     CONFIGS, DATE_PATTERN, DRY_COLORS, FOLDER_MIME, PROBABILITY_BOUNDS,
     SSL_CONTEXT, USER_AGENT, WET_COLORS, boundary_lines, download_file,
-    drive_children,
+    drive_children, drive_cycle_folders,
 )
 
 
@@ -57,23 +57,15 @@ def _model_file(path: Path | None, name: str, work_dir: Path) -> Path:
 
 def discover_date_folders(parent_id: str, start: str) -> dict[tuple[str, str], dict]:
     """Find date folders directly under the parent and one level of archive folders."""
-    direct = drive_children(parent_id)
-    candidates = list(direct)
-    for item in direct:
-        if item.get('mimeType') != FOLDER_MIME or DATE_PATTERN.fullmatch(item.get('name', '')):
-            continue
-        if 'archive' in item.get('name', '').lower():
-            candidates.extend(drive_children(item['id']))
-
     found = {}
-    for item in candidates:
+    for item in drive_cycle_folders(parent_id):
         match = DATE_PATTERN.fullmatch(item.get('name', ''))
         if item.get('mimeType') != FOLDER_MIME or not match:
             continue
         forecast_date = match.group(1)
         cycle = match.group(2) or '00'
         if forecast_date >= start and cycle == '00':
-            found[(forecast_date, cycle)] = item
+            found.setdefault((forecast_date, cycle), item)
     return found
 
 
